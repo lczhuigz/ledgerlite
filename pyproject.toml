@@ -1,0 +1,31 @@
+[project]
+name = "ledgerlite"
+version = "0.1.0"
+authors = [
+    { name = "lczhuigz", email = "lczhuigz@163.com" },
+]
+description = "轻账本 LedgerLite - 基于 Python + PyQt6 + SQLite 的个人记账管理系统"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pyqt6>=6.7.0",
+    "matplotlib>=3.8.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "pyinstaller>=6.10.0",
+]
+
+# 源码目录为 src/，不作为可安装包分发；运行时依赖项目根目录在 sys.path 上。
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q --strict-markers"
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]
