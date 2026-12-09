@@ -30,9 +30,13 @@ from src.utils.validators import type_label
 
 COLUMNS = ("日期", "类型", "分类", "金额", "备注")
 
+# 预算档位排序，用于判断是否「升档」（只在升档时提醒一次）
+BUDGET_LEVEL_RANK = {"none": 0, "normal": 1, "warning": 2, "exceeded": 3}
+
 
 class RecordPage(BasePage):
     def build(self) -> None:
+        self._budget_levels: dict[str, str] = {}
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(16)
@@ -163,6 +167,7 @@ class RecordPage(BasePage):
         self.expense_card.set_hint(f"共 {summary.record_count} 笔记录")
 
         status = self.ctx.budgets.status(self.user_id, self.month)
+        self._budget_levels[self.month] = status.level
         if status.has_budget:
             self.budget_card.set_value(
                 format_cents(status.remaining_cents),
@@ -239,9 +244,14 @@ class RecordPage(BasePage):
         dialog = RecordDialog(self.ctx, self.user_id, default_month=self.month, parent=self)
         if dialog.exec() != QDialog.DialogCode.Accepted or dialog.saved_record is None:
             return
+        record = dialog.saved_record
+        previous = self._budget_levels.get(record.month)
+        # 记到了别的月份，直接切过去，否则用户会以为「没记上」
+        if record.month != self.month:
+            self.month_change_requested.emit(record.month)
         self.refresh()
         self.data_changed.emit()
-        self._check_budget(dialog.saved_record)
+        self._alert_budget(record, previous)
 
     def _edit_record(self) -> None:
         record = self._selected_record()
@@ -252,9 +262,10 @@ class RecordPage(BasePage):
         )
         if dialog.exec() != QDialog.DialogCode.Accepted or dialog.saved_record is None:
             return
+        previous = self._budget_levels.get(dialog.saved_record.month)
         self.refresh()
         self.data_changed.emit()
-        self._check_budget(dialog.saved_record)
+        self._alert_budget(dialog.saved_record, previous)
 
     def _delete_record(self) -> None:
         record = self._selected_record()
@@ -275,11 +286,20 @@ class RecordPage(BasePage):
         self.refresh()
         self.data_changed.emit()
 
-    def _check_budget(self, record: Record) -> None:
-        """记账后给出预算预警（仅支出需要提醒）。"""
+    def _alert_budget(self, record: Record, previous_level: str | None) -> None:
+        """预算提示只在「升档」时弹一次。
+
+        以前每次记账都判断一遍，一旦本月已超支，之后每记一笔都会弹窗，
+        很容易被误认为「记不上账」。现在 normal -> warning -> exceeded 才提醒。
+        """
         if record.type != "expense":
             return
         status = self.ctx.budgets.status(self.user_id, record.month)
-        message = self.ctx.budgets.alert_message(status)
-        if message:
-            show_error(self, message, "预算提醒")
+        self._budget_levels[record.month] = status.level
+
+        before = BUDGET_LEVEL_RANK.get(previous_level or "normal", 1)
+        after = BUDGET_LEVEL_RANK.get(status.level, 0)
+        if after > before:
+            message = self.ctx.budgets.alert_message(status)
+            if message:
+                show_error(self, message, "预算提醒")

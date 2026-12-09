@@ -80,6 +80,20 @@ def test_amount_rejects_zero_and_negative():
         validate_amount("-5")
 
 
+def test_integer_amount_is_accepted():
+    """整数（不写小数位）必须能正常入账。"""
+    assert validate_amount("100") == 10_000
+    assert validate_amount("1") == 100
+    assert validate_amount("12000") == 1_200_000
+
+
+def test_amount_supports_fullwidth_digits():
+    """中文输入法全角数字（１００）也应能识别，否则会被误判为「记不上账」。"""
+    assert yuan_to_cents("１００") == 10_000
+    assert yuan_to_cents("１２．５") == 1_250
+    assert yuan_to_cents("１，０００") == 100_000
+
+
 def test_cents_to_yuan_and_format():
     assert cents_to_yuan(123456) == Decimal("1234.56")
     assert format_cents(123456) == "¥1,234.56"

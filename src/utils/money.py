@@ -16,12 +16,43 @@ from src.exceptions import ValidationError
 CENT = Decimal("0.01")
 HUNDRED = Decimal(100)
 
+# 中文输入法常见「全角」字符，统一折算成半角
+_FULLWIDTH_MAP = {
+    "．": ".",
+    "。": ".",
+    "，": ",",
+    "、": ",",
+    "￥": "¥",
+    "　": " ",
+    "－": "-",
+    "−": "-",
+}
+
+
+def normalize_amount_text(value: object) -> str:
+    """把全角数字/句点等归一化为半角，便于 Decimal 解析。
+
+    中文输入法在「全角」状态下打出的 ``１００`` 无法直接转数字，
+    这是「输入整数却记不上账」最常见的原因。
+    """
+    text = str(value)
+    chars: list[str] = []
+    for char in text:
+        code = ord(char)
+        if 0xFF10 <= code <= 0xFF19:  # 全角 ０-９
+            chars.append(chr(code - 0xFEE0))
+        else:
+            chars.append(_FULLWIDTH_MAP.get(char, char))
+    return "".join(chars)
+
 
 def parse_amount(value: object, *, field: str = "金额") -> Decimal:
     """把用户输入解析成两位小数的 Decimal，非法输入抛 ValidationError。"""
     if value is None:
         raise ValidationError(f"{field}不能为空")
-    text = str(value).strip().replace(",", "").replace("¥", "").replace("￥", "")
+    text = normalize_amount_text(value).strip()
+    for token in ("¥", ",", " "):
+        text = text.replace(token, "")
     if not text:
         raise ValidationError(f"{field}不能为空")
     try:

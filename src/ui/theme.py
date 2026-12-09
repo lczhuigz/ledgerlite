@@ -175,19 +175,10 @@ def stylesheet() -> str:
         border: none;
         padding: 0;
         outline: 0;
-        selection-background-color: {ACCENT_SOFT};
-        selection-color: {TEXT};
     }}
-    QComboBox QAbstractItemView::item {{
-        min-height: 32px;
-        padding: 0 12px;
-        border: none;
-    }}
-    QComboBox QAbstractItemView::item:selected {{
-        background: {ACCENT_SOFT};
-        color: {TEXT};
-        border: none;
-    }}
+    /* 注意：这里不要写 selection-background-color / ::item 规则，
+       否则 Qt 会自己画选中项并附带一圈焦点边框，选中样式统一由
+       src/ui/widgets.py 的 ComboItemDelegate 负责。 */
     QDateEdit::drop-down {{
         border: none;
         width: 26px;

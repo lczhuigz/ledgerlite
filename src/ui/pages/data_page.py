@@ -30,6 +30,7 @@ from src.ui.dialogs import ChangePasswordDialog, ask_confirm, show_error, show_i
 from src.ui.pages.base import BasePage
 from src.ui.widgets import Card, divider
 from src.utils.dates import month_label
+from src.utils.validators import AMOUNT_INPUT_PATTERN
 from src.utils.money import format_cents
 
 
@@ -73,7 +74,7 @@ class DataPage(BasePage):
         self.budget_edit = QLineEdit()
         self.budget_edit.setPlaceholderText("例如 3000")
         self.budget_edit.setValidator(
-            QRegularExpressionValidator(QRegularExpression(r"^\d{0,8}(\.\d{0,2})?$"))
+            QRegularExpressionValidator(QRegularExpression(AMOUNT_INPUT_PATTERN))
         )
         self.budget_edit.setMaximumWidth(180)
         self.budget_edit.returnPressed.connect(self._save_budget)

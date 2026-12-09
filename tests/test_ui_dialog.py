@@ -81,3 +81,38 @@ def test_dialog_preselects_category_when_editing(
     assert dialog._current_type() == "income"
     assert dialog._selected_category_id() == income_category.id
     assert dialog.amount_edit.text() == "888.00"
+
+
+def test_default_date_is_today_when_viewing_current_month(
+    ctx: ServiceContainer, user: User, qapp
+):
+    from PyQt6.QtCore import QDate
+
+    from src.ui.dialogs import RecordDialog
+    from src.utils.dates import current_month
+
+    dialog = RecordDialog(ctx, user.id, default_month=current_month())
+    assert dialog.date_edit.date() == QDate.currentDate()
+
+
+def test_default_date_is_first_day_when_viewing_other_month(
+    ctx: ServiceContainer, user: User, qapp
+):
+    from src.ui.dialogs import RecordDialog
+    from src.utils.dates import current_month, shift_month
+
+    target = shift_month(current_month(), -3)
+    dialog = RecordDialog(ctx, user.id, default_month=target)
+    assert dialog.date_edit.date().toString("yyyy-MM-dd") == f"{target}-01"
+
+
+def test_month_selector_covers_past_and_future(qapp):
+    """月份下拉要能到达未来月份，否则记到未来的账目会「找不到」。"""
+    from src.ui.widgets import MonthSelector
+    from src.utils.dates import current_month, shift_month
+
+    selector = MonthSelector()
+    current = current_month()
+    assert selector.selected_month() == current
+    assert selector.findData(shift_month(current, -35)) >= 0
+    assert selector.findData(shift_month(current, 12)) >= 0

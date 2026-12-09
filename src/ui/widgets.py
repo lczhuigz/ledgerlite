@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import QSize, Qt, pyqtSignal
+from PyQt6.QtGui import QColor, QPainter
 from PyQt6.QtWidgets import (
     QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
     QSizePolicy,
+    QStyle,
+    QStyledItemDelegate,
     QVBoxLayout,
     QWidget,
 )
@@ -102,25 +105,60 @@ class StatCard(QFrame):
         self.hint.setText(hint)
 
 
+class ComboItemDelegate(QStyledItemDelegate):
+    """QComboBox 弹层行绘制器。
+
+    不用 QSS 的 ``selection-background-color``：一旦由样式表接管选中项绘制，
+    Qt 会顺带画一圈 1px 焦点边框（就是「选中项外面多一个框」的来源）。
+    这里自己画圆角选中块，同时把行高从 24px 提到 32px，更好点。
+    """
+
+    ROW_HEIGHT = 32
+    H_INSET = 5
+
+    def sizeHint(self, option, index) -> QSize:  # noqa: N802 - Qt 命名
+        hint = super().sizeHint(option, index)
+        return QSize(hint.width(), self.ROW_HEIGHT)
+
+    def paint(self, painter: QPainter, option, index) -> None:  # noqa: N802
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+        selected = bool(option.state & QStyle.StateFlag.State_Selected)
+        rect = option.rect.adjusted(self.H_INSET, 1, -self.H_INSET, -1)
+
+        if selected:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(theme.ACCENT_SOFT))
+            painter.drawRoundedRect(rect, 6, 6)
+
+        painter.setPen(QColor(theme.ACCENT if selected else theme.TEXT))
+        painter.drawText(
+            rect.adjusted(8, 0, -8, 0),
+            int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft),
+            str(index.data() or ""),
+        )
+        painter.restore()
+
+
 def polish_combo(combo: QComboBox, *, visible_items: int = 12) -> None:
     """统一 QComboBox 弹层外观。
 
-    Qt 对 QComboBox 内部列表的「应用级 QSS padding」不生效：弹层里只有容器上下各 8px
-    的占位、左右却贴边，再叠上选中项自带的边框，看起来就像「框中框」。
-    这里直接给内部 view 设置样式，补上左右留白并去掉选中项边框。
+    Qt 对 QComboBox 内部列表的「应用级 QSS padding」不生效，选中状态也不要用
+    ``selection-background-color``（会带出多余边框），统一交给 :class:`ComboItemDelegate` 绘制。
     """
     view = combo.view()
+    # 必须用 QComboBox.setItemDelegate：弹层容器是懒创建的，
+    # 直接给 combo.view() 设委托会在弹层出现时被 Qt 换回默认委托。
+    combo.setItemDelegate(ComboItemDelegate(combo))
     view.setStyleSheet(
-        "QListView {"
-        f" padding: 0 8px; background: {theme.SURFACE}; border: none; outline: 0;"
-        " }"
-        "QListView::item { border: none; padding: 5px 6px; }"
+        f"QListView {{ background: {theme.SURFACE}; border: none; outline: 0; }}"
     )
     combo.setMaxVisibleItems(visible_items)
 
 
 class MonthSelector(QComboBox):
-    """月份下拉：默认给最近 36 个月，支持跳转到指定月份。"""
+    """月份下拉：过去 N 个月 + 未来 12 个月，支持跳转到任意指定月份。"""
 
     monthChanged = pyqtSignal(str)
 
@@ -134,12 +172,14 @@ class MonthSelector(QComboBox):
 
     def _build(self, months_back: int) -> None:
         end = current_month()
-        months = [shift_month(end, -offset) for offset in range(months_back - 1, -1, -1)]
+        # 未来 12 个月也列出来：偶尔会预记下个月账单，历史数据也可能落在未来月份
+        offsets = list(range(-(months_back - 1), 13))
+        months = [shift_month(end, offset) for offset in offsets]
         self.blockSignals(True)
         for month in months:
             self.addItem(month_label(month), month)
         self.blockSignals(False)
-        self.setCurrentIndex(len(months) - 1)
+        self.setCurrentIndex(offsets.index(0))
 
     def _emit_change(self, _text: str) -> None:
         self.monthChanged.emit(self.selected_month())

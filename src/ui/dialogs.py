@@ -25,7 +25,8 @@ from src.models import Record, User
 from src.service.context import ServiceContainer
 from src.ui import theme
 from src.ui.widgets import divider
-from src.utils.validators import validate_record_date
+from src.utils.dates import current_month
+from src.utils.validators import AMOUNT_INPUT_PATTERN, validate_record_date
 
 
 def show_error(parent: QWidget | None, message: str, title: str = "提示") -> None:
@@ -187,7 +188,7 @@ class RecordDialog(_FormDialog):
         self.amount_edit = QLineEdit()
         self.amount_edit.setPlaceholderText("0.00")
         self.amount_edit.setValidator(
-            QRegularExpressionValidator(QRegularExpression(r"^\d{0,8}(\.\d{0,2})?$"))
+            QRegularExpressionValidator(QRegularExpression(AMOUNT_INPUT_PATTERN))
         )
         self.form.addWidget(_field_label("金额（元）"))
         self.form.addWidget(self.amount_edit)
@@ -242,14 +243,20 @@ class RecordDialog(_FormDialog):
 
         self._select_type("expense")
         self._reload_categories()
-        if default_month:
+        self.date_edit.setDate(self._default_date(default_month))
+
+    @staticmethod
+    def _default_date(default_month: str | None) -> QDate:
+        """默认日期：看的是本月就取今天，看的是历史月份就取该月 1 号。"""
+        if default_month and default_month != current_month():
             try:
                 first_day = validate_record_date(f"{default_month}-01")
-                self.date_edit.setDate(QDate.fromString(first_day, "yyyy-MM-dd"))
+                parsed = QDate.fromString(first_day, "yyyy-MM-dd")
+                if parsed.isValid():
+                    return parsed
             except LedgerError:
-                self.date_edit.setDate(QDate.currentDate())
-        else:
-            self.date_edit.setDate(QDate.currentDate())
+                pass
+        return QDate.currentDate()
 
     def _reload_categories(self, keep_id: int | None = None) -> None:
         """按当前类型重建分类格子；keep_id 用于编辑时保留原分类。"""

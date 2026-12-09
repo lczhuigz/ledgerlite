@@ -72,6 +72,7 @@ class MainWindow(QMainWindow):
         for page in self.pages:
             self.stack.addWidget(page)
             page.data_changed.connect(self._on_data_changed)
+            page.month_change_requested.connect(self.month_selector.set_month)
 
         self._current_index = 0
         self.nav_buttons[0].setChecked(True)

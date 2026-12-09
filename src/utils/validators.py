@@ -18,6 +18,10 @@ MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 VALID_TYPES = ("income", "expense")
 TYPE_LABELS = {"income": "收入", "expense": "支出"}
 
+# 金额输入框使用的正则：允许半角与全角数字（中文输入法容易打出全角），最多两位小数。
+# 真正的数值校验仍由 utils.money.parse_amount 完成，这里只做「能不能输入」的实时过滤。
+AMOUNT_INPUT_PATTERN = r"^[0-9０-９]{0,8}([.．][0-9０-９]{0,2})?$"
+
 
 def validate_username(username: object) -> str:
     """用户名：3-20 位，字母/数字/下划线/中文。"""

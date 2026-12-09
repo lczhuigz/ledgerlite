@@ -13,10 +13,12 @@ class BasePage(QWidget):
     """所有主页面的父类。
 
     - ``month`` 由主窗口的月份选择器驱动；
-    - ``data_changed`` 用于通知其他页面（记账后图表需要重算）。
+    - ``data_changed`` 用于通知其他页面（记账后图表需要重算）；
+    - ``month_change_requested`` 让页面可以请求主窗口切换月份（例如记到了别的月份）。
     """
 
     data_changed = pyqtSignal()
+    month_change_requested = pyqtSignal(str)
 
     def __init__(self, ctx: ServiceContainer, user_id: int, parent: QWidget | None = None) -> None:
         super().__init__(parent)
