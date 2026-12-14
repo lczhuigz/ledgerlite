@@ -1,0 +1,49 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Setup Python
+        run: uv python install 3.13
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Build exe
+        run: |
+          # 目录版：产物在 dist/LedgerLite/LedgerLite.exe
+          uv run python scripts/build_exe.py
+
+          # 如果你也想生成单文件版，取消下面注释
+          # uv run python scripts/build_exe.py --onefile
+
+      - name: Zip directory build
+        run: |
+          Compress-Archive -Path dist/LedgerLite -DestinationPath LedgerLite-v${{ github.ref_name }}-windows.zip
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: LedgerLite ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            dist/LedgerLite/LedgerLite.exe
+            LedgerLite-v${{ github.ref_name }}-windows.zip
