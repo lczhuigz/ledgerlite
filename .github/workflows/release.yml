@@ -41,7 +41,7 @@ jobs:
 
       - name: Zip directory build
         run: |
-          Compress-Archive -Path dist/LedgerLite -DestinationPath LedgerLite-v${{ github.ref_name }}-windows.zip
+          Compress-Archive -Path dist/LedgerLite -DestinationPath LedgerLite-${{ github.ref_name }}-windows.zip
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
