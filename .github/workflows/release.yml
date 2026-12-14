@@ -49,4 +49,4 @@ jobs:
           name: LedgerLite ${{ github.ref_name }}
           generate_release_notes: true
           files: |
-            LedgerLite-v${{ github.ref_name }}-windows.zip
+            LedgerLite-${{ github.ref_name }}-windows.zip
