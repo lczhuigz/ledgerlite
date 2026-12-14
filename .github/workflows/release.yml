@@ -15,7 +15,7 @@ jobs:
     env:
       PYTHONUTF8: "1"
       PYTHONIOENCODING: "utf-8"
-      
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -49,5 +49,4 @@ jobs:
           name: LedgerLite ${{ github.ref_name }}
           generate_release_notes: true
           files: |
-            dist/LedgerLite/LedgerLite.exe
             LedgerLite-v${{ github.ref_name }}-windows.zip
